@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SmartPark Pro - Facultad de Ingeniería</title>
+    <style>
+        :root {
+            --asfalto: #2c3e50;
+            --linea: #f1c40f;
+            --libre: #2ecc71;
+            --ocupado: #e74c3c;
+            --disca: #3498db;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: #ecf0f1; margin: 0; display: flex; height: 100vh; }
+        
+        /* Panel Lateral de Control */
+        .sidebar { width: 350px; background: white; padding: 25px; box-shadow: 2px 0 10px rgba(0,0,0,0.1); z-index: 10; }
+        h2 { color: #2c3e50; border-bottom: 3px solid var(--linea); padding-bottom: 10px; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; color: #7f8c8d; }
+        input { width: 100%; padding: 12px; border: 2px solid #bdc3c7; border-radius: 6px; box-sizing: border-box; font-size: 16px; }
+        
+        button { width: 100%; padding: 15px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.3s; margin-top: 10px; }
+        .btn-ocupar { background: var(--asfalto); color: white; }
+        .btn-ocupar:hover { background: #1a252f; }
+        .btn-liberar { background: #bdc3c7; color: #2c3e50; }
+
+        /* Área del Mapa */
+        .main-view { flex-grow: 1; display: flex; align-items: center; justify-content: center; padding: 40px; position: relative; }
+        .parking-lot { 
+            background: var(--asfalto); 
+            width: 800px; 
+            height: 600px; 
+            position: relative; 
+            border: 8px solid #1a252f;
+            border-radius: 4px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+
+        /* Calles y Flechas */
+        .flecha { position: absolute; color: rgba(255,255,255,0.3); font-size: 40px; pointer-events: none; }
+
+        /* Estilo Base de Lugares */
+        .lugar {
+            position: absolute;
+            width: 45px;
+            height: 80px;
+            background: var(--libre);
+            border: 2px solid var(--linea);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .lugar.ocupado { background: var(--ocupado); border-color: white; }
+        .lugar.disca { background: var(--disca); }
+
+        /* Posicionamiento exacto según Croquis */
+        /* Fondo (Sector D) */
+        .sector-d { top: 0; transform: rotate(0deg); width: 60px; height: 40px; }
+        
+        /* Izquierda (Sector C y Discapacitados) */
+        .diag-izq { left: 0; transform: skewY(30deg); }
+        
+        /* Derecha (Sector A) */
+        .diag-der { right: 0; transform: skewY(-30deg); }
+
+        /* Cantero Central */
+        .cantero {
+            position: absolute;
+            top: 150px;
+            left: 330px;
+            width: 140px;
+            height: 300px;
+            background: #27ae60;
+            border: 4px solid #1e8449;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            border-radius: 4px;
+        }
+
+        /* Lugares del Cantero */
+        .cantero-perp { left: -52px; width: 50px; height: 40px; transform: none; border-radius: 0; }
+        .cantero-diag { right: -52px; width: 50px; height: 40px; transform: skewY(-30deg); }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>SmartPark <span style="color:var(--linea)">PRO</span></h2>
+    
+    <div class="input-group">
+        <label>DATOS DEL PROPIETARIO</label>
+        <input type="text" id="nombre" placeholder="Nombre y Apellido">
+        <input type="text" id="dni" placeholder="DNI">
+        <input type="text" id="patente" placeholder="Patente (Ej: AF123BK)">
+    </div>
+
+    <div class="input-group" style="margin-top: 30px; background: #f9f9f9; padding: 15px; border-radius: 8px;">
+        <label>SIMULADOR DE SENSOR</label>
+        <input type="text" id="codigoLugar" placeholder="Código (Ej: A-001)">
+        <button class="btn-ocupar" onclick="cambiarEstado('ocupar')">ASIGNAR LUGAR</button>
+        <button class="btn-liberar" onclick="cambiarEstado('liberar')">LIBERAR SENSOR</button>
+    </div>
+
+    <div style="margin-top: 20px; font-size: 13px; color: #95a5a6;">
+        <p>🟢 Verde: Disponible<br>🔴 Rojo: Ocupado<br>🔵 Azul: Discapacitados</p>
+    </div>
+</div>
+
+<div class="main-view">
+    <div class="parking-lot" id="parkingLot">
+        <!-- Sector D (Fondo) -->
+        <div id="D-001" class="lugar sector-d" style="left: 200px;">D-001</div>
+        <div id="D-002" class="lugar sector-d" style="left: 270px;">D-002</div>
+        <div id="D-003" class="lugar sector-d" style="left: 340px;">D-003</div>
+        <div id="D-004" class="lugar sector-d" style="left: 410px;">D-004</div>
+
+        <!-- Sector Izquierda Diagonal -->
+        <div id="C-001" class="lugar diag-izq" style="top: 100px;">C-001</div>
+        <div id="C-002" class="lugar diag-izq" style="top: 170px;">C-002</div>
+        <!-- Discapacitados -->
+        <div id="DIS-01" class="lugar diag-izq disca" style="top: 260px;">♿</div>
+        <div id="DIS-02" class="lugar diag-izq disca" style="top: 330px;">♿</div>
+        
+        <div id="C-003" class="lugar diag-izq" style="top: 420px;">C-003</div>
+        <div id="C-004" class="lugar diag-izq" style="top: 490px;">C-004</div>
+
+        <!-- Cantero Central -->
+        <div class="cantero">
+            CANTERO CENTRAL
+            <!-- Lugares Perpendiculares (Izquierda del cantero) -->
+            <div id="CP-01" class="lugar cantero-perp" style="top: 20px;">CP-01</div>
+            <div id="CP-02" class="lugar cantero-perp" style="top: 80px;">CP-02</div>
+            <div id="CP-03" class="lugar cantero-perp" style="top: 140px;">CP-03</div>
+            
+            <!-- Lugares Diagonales (Derecha del cantero) -->
+            <div id="CD-01" class="lugar cantero-diag" style="top: 20px;">CD-01</div>
+            <div id="CD-02" class="lugar cantero-diag" style="top: 80px;">CD-02</div>
+            <div id="CD-03" class="lugar cantero-diag" style="top: 140px;">CD-03</div>
+        </div>
+
+        <!-- Sector Derecha Diagonal (A) -->
+        <div id="A-001" class="lugar diag-der" style="top: 100px;">A-001</div>
+        <div id="A-002" class="lugar diag-der" style="top: 170px;">A-002</div>
+        <div id="A-003" class="lugar diag-der" style="top: 240px;">A-003</div>
+        <div id="A-004" class="lugar diag-der" style="top: 310px;">A-004</div>
+        <div id="A-005" class="lugar diag-der" style="top: 380px;">A-005</div>
+        <div id="A-006" class="lugar diag-der" style="top: 450px;">A-006</div>
+
+        <!-- Flechas de circulación -->
+        <div class="flecha" style="top: 80px; left: 500px;">←</div>
+        <div class="flecha" style="top: 500px; left: 200px;">↓</div>
+        <div class="flecha" style="top: 300px; left: 550px;">↑</div>
+    </div>
+</div>
+
+<script>
+    function cambiarEstado(accion) {
+        const codigo = document.getElementById('codigoLugar').value.toUpperCase();
+        const patente = document.getElementById('patente').value;
+        const nombre = document.getElementById('nombre').value;
+        const divLugar = document.getElementById(codigo);
+
+        if (!divLugar) {
+            alert("⚠️ Error: El código de lugar '" + codigo + "' no existe en el mapa.");
+            return;
+        }
+
+        if (accion === 'ocupar') {
+            if (!patente || !nombre) {
+                alert("⚠️ Por favor, complete Nombre y Patente antes de asignar.");
+                return;
+            }
+            divLugar.classList.add('ocupado');
+            divLugar.innerHTML = `<span style="font-size:8px">${patente}</span>`;
+            console.log(`Lugar ${codigo} ocupado por ${nombre} (${patente})`);
+        } else {
+            divLugar.classList.remove('ocupado');
+            // Restaurar nombre original del lugar
+            if(codigo.includes('DIS')) divLugar.innerHTML = '♿';
+            else divLugar.innerHTML = codigo;
+        }
+    }
+</script>
+
+</body>
+</html>
